@@ -87,6 +87,12 @@
     for(var i = 1; i < len; i++) b[i] = init;
     return b;
    }
+   function caml_array_sub(a, i, len){
+    var a2 = new Array(len + 1);
+    a2[0] = 0;
+    for(var i2 = 1, i1 = i + 1; i2 <= len; i2++, i1++) a2[i2] = a[i1];
+    return a2;
+   }
    function caml_atomic_cas_field(b, i, o, n){
     if(b[i + 1] === o){b[i + 1] = n; return 1;}
     return 0;
@@ -9709,11 +9715,35 @@
        }
       }
       var
+       initial_state$0 = cp[5],
+       problem$0 = cp[2],
+       uncontrolled_states = caml_array_make(problem$0[1] + 1 | 0, [0]),
+       l = initial_state$0.length - 1,
+       a = 0 === l ? [0] : caml_array_sub(initial_state$0, 0, l);
+      caml_check_bound(uncontrolled_states, 0)[1] = a;
+      b = problem$0[1] - 1 | 0;
+      if(b >= 0){
+       var x$2 = a, k$0 = 0, u$0 = [254, 0.];
+       for(;;){
+        a = caml_call2(problem$0[2], x$2, u$0);
+        c = k$0 + 1 | 0;
+        caml_check_bound(uncontrolled_states, c)[c + 1] = a;
+        c = k$0 + 1 | 0;
+        if(b === k$0) break;
+        x$2 = a;
+        k$0 = c;
+       }
+      }
+      var
        steps = cp[2][1],
        dt = cp[6],
        problem_name = cp[1],
        time = init$0(steps + 1 | 0, function(k){return k * dt;}),
        a = [0, [0, cst_controls, json_of_state_array(controls)], 0],
+       a =
+         [0,
+          [0, "uncontrolled_states", json_of_state_array(uncontrolled_states)],
+          a],
        a = [0, [0, "states", json_of_state_array(states)], a],
        a =
          [0,

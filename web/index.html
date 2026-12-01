@@ -19,43 +19,6 @@
           monospace;
       }
 
-      body {
-        font-family: var(--sans); /* was Georgia */
-      }
-
-      /* Guide snippets: same palette as the editor, so they match */
-      pre {
-        background: #1e1e1e;
-        color: #d4d4d4;
-      }
-      .tok-comment {
-        color: #6a9955;
-        font-style: italic;
-      }
-      .tok-keyword {
-        color: #569cd6;
-        font-weight: 600;
-      }
-      .tok-number {
-        color: #b5cea8;
-      }
-      .tok-prime {
-        color: #9cdcfe;
-        font-weight: 600;
-      }
-      .tok-variable {
-        color: #d4d4d4;
-      }
-      .tok-operator {
-        color: #d4d4d4;
-      }
-      .tok-bracket {
-        color: #ffd700;
-      }
-      .tok-method {
-        color: #4ec9b0;
-        font-weight: 600;
-      }
       * {
         box-sizing: border-box;
       }
@@ -93,8 +56,10 @@
 
       .header {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
+        gap: 12px;
         margin-bottom: 30px;
         padding-bottom: 20px;
         border-bottom: 1px solid var(--border);
@@ -110,7 +75,7 @@
 
       .workspace {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 24px;
       }
 
@@ -122,8 +87,10 @@
 
       .panel-header {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
+        gap: 12px;
         padding: 16px;
         border-bottom: 1px solid var(--border);
         background: var(--Base);
@@ -138,6 +105,9 @@
 
       .toolbar {
         display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
         gap: 8px;
       }
 
@@ -150,6 +120,11 @@
         background: #fff;
         color: var(--Text);
         font-size: 14px;
+      }
+
+      .select {
+        min-width: 160px;
+        max-width: 100%;
       }
 
       .button {
@@ -226,12 +201,7 @@
         border-radius: 3px;
         font-size: 14px;
         line-height: 1.5;
-      }
-
-      .status-bar.success {
-        border-color: #a3e635;
-        background: #f7fee7;
-        color: #365314;
+        overflow-wrap: anywhere;
       }
 
       .status-bar.error {
@@ -247,7 +217,7 @@
       }
 
       .empty-state {
-        padding: 60px 20px;
+        padding: 36px 20px;
         text-align: center;
         color: var(--Text);
         font-size: 15px;
@@ -255,12 +225,14 @@
 
       .summary {
         display: flex;
+        flex-wrap: wrap;
         gap: 16px;
         margin-bottom: 20px;
       }
 
       .metric {
         flex: 1;
+        min-width: 140px;
         padding: 14px;
         border: 1px solid var(--border);
         border-radius: 3px;
@@ -282,6 +254,7 @@
         font-family: var(--mono);
         font-size: 14px;
         font-weight: 600;
+        overflow-wrap: anywhere;
       }
 
       .chart-card {
@@ -291,6 +264,17 @@
         border-radius: 3px;
         margin-bottom: 16px;
         background: #fff;
+      }
+
+      .chart-card h3 {
+        margin: 0 0 8px;
+        font-family: var(--sans);
+        font-size: 14px;
+      }
+
+      .chart-canvas {
+        position: relative;
+        height: calc(100% - 24px);
       }
 
       .guide {
@@ -344,8 +328,10 @@
 
       .example-card-header {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
+        gap: 8px;
         padding: 12px 16px;
         border-bottom: 1px solid var(--border);
         background: var(--Base);
@@ -357,38 +343,26 @@
         font-size: 14px;
         font-weight: bold;
       }
+
+      .example-source {
+        padding: 10px 16px;
+      }
+
+      .example-source summary {
+        cursor: pointer;
+        font-size: 14px;
+      }
+
+      .example-source pre {
+        margin: 10px 0 0;
+        padding: 12px;
+        overflow: auto;
+      }
+
       pre {
         background: #f6f7f9;
         color: #4c4f69;
         border: 1px solid #e6e9ef;
-      }
-      .tok-comment {
-        color: #8c8fa1;
-        font-style: italic;
-      }
-      .tok-keyword {
-        color: #8839ef;
-        font-weight: 600;
-      }
-      .tok-number {
-        color: #fe640b;
-      }
-      .tok-prime {
-        color: #1e66f5;
-        font-weight: 600;
-      }
-      .tok-variable {
-        color: #4c4f69;
-      }
-      .tok-operator {
-        color: #04a5e5;
-      }
-      .tok-bracket {
-        color: #df8e1d;
-      }
-      .tok-method {
-        color: #179299;
-        font-weight: 600;
       }
       .tok-comment {
         color: #6a9955;
@@ -427,6 +401,24 @@
           height: 500px;
         }
       }
+
+      @media (max-width: 640px) {
+        .app {
+          padding: 14px;
+        }
+        .panel-header {
+          align-items: flex-start;
+        }
+        .toolbar {
+          justify-content: flex-start;
+        }
+        .select {
+          flex: 1 1 160px;
+        }
+        .summary {
+          gap: 8px;
+        }
+      }
     </style>
   </head>
 
@@ -441,16 +433,16 @@
           >GitHub ↗</a
         >
       </header>
-      <p style="margin: 0 0 24px; max-width: 70ch">
-        Deterministic optimal control via backward dynamic programming. Write a
-        small DSL problem, solve it in-browser, and inspect the trajectories.
-      </p>
       <main class="workspace">
         <section class="panel">
           <div class="panel-header">
             <h2 class="panel-title">DSL Source</h2>
             <div class="toolbar">
-              <select id="example-select" class="select"></select>
+              <select
+                id="example-select"
+                class="select"
+                aria-label="Load an example"
+              ></select>
               <button id="blank-file" class="button" type="button">
                 Blank
               </button>
@@ -464,7 +456,7 @@
                 hidden
                 disabled
               >
-                CSV
+                Export CSV
               </button>
             </div>
           </div>
@@ -473,13 +465,14 @@
         </section>
 
         <section class="panel">
-          <div class="tabs" role="tablist">
+          <div class="tabs" role="tablist" aria-label="Results and guide">
             <button
               id="tab-results"
               class="tab"
               type="button"
               role="tab"
               aria-selected="false"
+              aria-controls="panel-results"
               data-tab="results"
             >
               Results
@@ -490,31 +483,48 @@
               type="button"
               role="tab"
               aria-selected="true"
+              aria-controls="panel-guide"
               data-tab="guide"
             >
               Guide
             </button>
           </div>
 
-          <div id="panel-results" class="tab-panel" role="tabpanel" hidden>
-            <div id="status" class="status-bar info" hidden></div>
-            <div id="error" hidden></div>
-            <div id="ok" hidden></div>
+          <div
+            id="panel-results"
+            class="tab-panel"
+            role="tabpanel"
+            aria-labelledby="tab-results"
+            hidden
+          >
+            <div
+              id="status"
+              class="status-bar info"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></div>
             <div id="summary" class="summary" hidden></div>
 
             <div id="results-empty" class="empty-state">
               <div>
-                No trajectory yet. Write or load a problem, then press Solve.
+                No results yet. Load an example or write a problem, then select
+                Solve.
               </div>
             </div>
 
             <div id="charts" hidden>
-              <div class="chart-card"><canvas id="stateChart"></canvas></div>
+              <div id="stateCharts"></div>
               <div class="chart-card"><canvas id="controlChart"></canvas></div>
             </div>
           </div>
 
-          <div id="panel-guide" class="tab-panel guide" role="tabpanel">
+          <div
+            id="panel-guide"
+            class="tab-panel guide"
+            role="tabpanel"
+            aria-labelledby="tab-guide"
+          >
             <section class="guide-section">
               <h3>How it works</h3>
               <p>

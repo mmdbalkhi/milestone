@@ -123,3 +123,14 @@ let rollout ~problem ~result ~state_grid ~initial_state =
     states.(k + 1) <- !x
   done;
   (states, controls)
+
+let rollout_uncontrolled ~problem ~initial_state =
+  let states = Array.make (problem.horizon + 1) [||] in
+  let x = ref (Array.copy initial_state) in
+  let u = [| 0.0 |] in
+  states.(0) <- !x;
+  for k = 0 to problem.horizon - 1 do
+    x := problem.dynamics !x u;
+    states.(k + 1) <- !x
+  done;
+  states

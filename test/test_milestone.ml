@@ -156,6 +156,14 @@ let test_double_integrator_target_trend () =
   in
   let final_x = states.(nsteps).(0) in
   assert_true "DI moves positively toward target x=10" (final_x > 2.0);
+  let uncontrolled =
+    Solver.rollout_uncontrolled ~problem:p ~initial_state:[| 0.0; 2.0 |]
+  in
+  assert_true "DI uncontrolled states count" (Array.length uncontrolled = nsteps + 1);
+  assert_approx "DI uncontrolled position uses dt and horizon" 4.0
+    uncontrolled.(nsteps).(0);
+  assert_approx "DI uncontrolled velocity stays fixed" 2.0
+    uncontrolled.(nsteps).(1);
   assert_invalid_arg "Rollout rejects mismatched state dimension" (fun () ->
       ignore
         (Solver.rollout ~problem:p ~result:res ~state_grid:sg
@@ -513,7 +521,12 @@ let test_bridge_success () =
   let controls = jlist (jassoc "controls" result) in
   if List.length controls <> steps then
     failwith
-      (Printf.sprintf "controls length=%d expected=%d" (List.length controls) steps)
+      (Printf.sprintf "controls length=%d expected=%d" (List.length controls) steps);
+  let uncontrolled_states = jlist (jassoc "uncontrolled_states" result) in
+  if List.length uncontrolled_states <> steps + 1 then
+    failwith
+      (Printf.sprintf "uncontrolled_states length=%d expected=%d"
+         (List.length uncontrolled_states) (steps + 1))
 
 let test_bridge_parse_error () =
   (* Missing comma after state variable - syntax error *)

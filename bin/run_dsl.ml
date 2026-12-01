@@ -34,21 +34,21 @@ let () =
           ~state_grid:cp.state_grid
           ~initial_state:cp.initial_state
       in
-      Printf.printf "Problem: %s\n" cp.name;
-      for k = 0 to cp.the_problem.horizon - 1 do
-        let st_str =
-          states.(k)
-          |> Array.to_list
-          |> List.map (Printf.sprintf "%.3f")
-          |> String.concat ", "
-        in
-        Printf.printf "k=%2d | state=[%s]  u=%.3f\n" k st_str controls.(k).(0)
-      done;
-      let final_str =
-        states.(cp.the_problem.horizon)
-        |> Array.to_list
-        |> List.map (Printf.sprintf "%.3f")
+      let uncontrolled_states =
+        Solver.rollout_uncontrolled ~problem:cp.the_problem
+          ~initial_state:cp.initial_state
+      in
+      let format_state state =
+        state |> Array.to_list |> List.map (Printf.sprintf "%.3f")
         |> String.concat ", "
       in
-      Printf.printf "k=%2d | state=[%s]  (terminal)\n"
-        cp.the_problem.horizon final_str
+      Printf.printf "Problem: %s\n" cp.name;
+      for k = 0 to cp.the_problem.horizon - 1 do
+        Printf.printf "k=%2d | controlled=[%s]  uncontrolled (u=0)=[%s]  u=%.3f\n"
+          k (format_state states.(k)) (format_state uncontrolled_states.(k))
+          controls.(k).(0)
+      done;
+      let terminal = cp.the_problem.horizon in
+      Printf.printf "k=%2d | controlled=[%s]  uncontrolled (u=0)=[%s]  (terminal)\n"
+        terminal (format_state states.(terminal))
+        (format_state uncontrolled_states.(terminal))

@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import { initBridge, type LintIssue } from "./bridge";
+import { initBridge, type LintIssue, type SolveResult } from "./bridge";
 import { initUI, type ResultNames } from "./ui";
 
 import { EditorState } from "@codemirror/state";
@@ -50,6 +50,12 @@ interface Example {
   id: string;
   label: string;
   source: string;
+}
+
+interface CachedResult {
+  source: string;
+  result: SolveResult;
+  names: ResultNames;
 }
 
 type TabName = "results" | "guide";
@@ -262,6 +268,7 @@ function createEditor(
   parent: HTMLElement,
   bridge: ReturnType<typeof initBridge>,
   initialDoc: string,
+  onDocChange: (source: string) => void,
 ): EditorView {
   const dslLinter = linter(
     async (view) => {
@@ -321,6 +328,9 @@ function createEditor(
         syntaxHighlighting(dslHighlightStyle),
         lintGutter(),
         dslLinter,
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) onDocChange(update.state.doc.toString());
+        }),
         EditorView.lineWrapping,
         editorTheme,
       ],
@@ -437,7 +447,7 @@ function downloadCsv(
 ): void {
   if (result.status !== "ok" || !result.result) return;
 
-  const { time, states, controls } = result.result;
+  const { time, states, uncontrolled_states, controls } = result.result;
   const stateWidth = states[0]?.length ?? 0;
   const controlWidth = controls[0]?.length ?? 0;
 
@@ -445,13 +455,24 @@ function downloadCsv(
   const controlNames = makeNames(names.controlNames, controlWidth, "control");
 
   const rows = [
-    ["time", ...stateNames, ...controlNames].map(csvCell).join(","),
+    [
+      "time",
+      ...stateNames,
+      ...stateNames.map((name) => `uncontrolled_${name}`),
+      ...controlNames,
+    ]
+      .map(csvCell)
+      .join(","),
   ];
 
   for (let index = 0; index < time.length; index++) {
     const row = [
       time[index],
       ...Array.from({ length: stateWidth }, (_, i) => states[index]?.[i] ?? ""),
+      ...Array.from(
+        { length: stateWidth },
+        (_, i) => uncontrolled_states[index]?.[i] ?? "",
+      ),
       ...Array.from(
         { length: controlWidth },
         (_, i) => controls[index]?.[i] ?? "",
@@ -486,7 +507,10 @@ function renderGuideExamples(container: HTMLElement): void {
         <h4>${escapeHtml(example.label)}</h4>
         <button class="button" type="button" data-load-example="${escapeHtml(example.id)}">Load</button>
       </div>
-      <pre><code>${highlightDsl(example.source)}</code></pre>
+      <details class="example-source">
+        <summary>View DSL</summary>
+        <pre><code>${highlightDsl(example.source)}</code></pre>
+      </details>
     </article>
   `,
     )
@@ -502,48 +526,86 @@ function main(): void {
   const guideExamples = mustGet<HTMLElement>("guide-examples");
 
   const bridge = initBridge();
-  const editor = createEditor(editorHost, bridge, "");
-
   const ui = initUI({
-    errorBox: mustGet("error"),
-    okBox: mustGet("ok"),
     summaryBox: mustGet("summary"),
     chartsContainer: mustGet("charts"),
     statusBox: mustGet("status"),
     emptyState: mustGet("results-empty"),
-    stateCanvas: mustGet<HTMLCanvasElement>("stateChart"),
+    stateChartsContainer: mustGet("stateCharts"),
     controlCanvas: mustGet<HTMLCanvasElement>("controlChart"),
   });
 
-  const tabs = initTabs((tab) => {
-    if (tab === "results") ui.resizeCharts();
+  const exampleSources = new Map<string | null, string>();
+  const resultCache = new Map<string | null, CachedResult>();
+  let activeExampleId: string | null = null;
+  let loadingSource = false;
+  const editor = createEditor(editorHost, bridge, "", (source) => {
+    if (loadingSource) return;
+    exampleSources.set(activeExampleId, source);
+    const cached = resultCache.get(activeExampleId);
+    resetOutput();
+    if (cached?.source === source) restoreCachedResult();
+    else if (cached) {
+      ui.showStatus(
+        "info",
+        "This DSL differs from its last result. Solve again to refresh it.",
+      );
+    }
   });
 
-  let lastResult: Awaited<ReturnType<typeof bridge.solve>> | null = null;
-  let lastResultNames: ResultNames = {};
+  const tabs = initTabs((tab) => {
+    if (tab !== "results") return;
+    if (!restoreCachedResult()) ui.resizeCharts();
+  });
 
   function resetOutput(): void {
-    lastResult = null;
-    lastResultNames = {};
     downloadBtn.hidden = true;
     downloadBtn.disabled = true;
     ui.clearResults();
   }
 
-  function loadSource(source: string, focus = true): void {
-    setEditorValue(editor, source);
+  function restoreCachedResult(): boolean {
+    const cached = resultCache.get(activeExampleId);
+    if (!cached || cached.source !== editor.state.doc.toString()) return false;
+    ui.renderResults(cached.result, cached.names);
+    const canDownload =
+      cached.result.status === "ok" && Boolean(cached.result.result);
+    downloadBtn.hidden = !canDownload;
+    downloadBtn.disabled = !canDownload;
+    return true;
+  }
+
+  function loadSource(
+    source: string,
+    exampleId: string | null,
+    focus = true,
+  ): void {
+    activeExampleId = exampleId;
+    exampleSources.set(exampleId, source);
+    loadingSource = true;
+    try {
+      setEditorValue(editor, source);
+    } finally {
+      loadingSource = false;
+    }
     resetOutput();
+    if (!restoreCachedResult() && resultCache.has(exampleId)) {
+      ui.showStatus(
+        "info",
+        "This DSL differs from its last result. Solve again to refresh it.",
+      );
+    }
     if (focus) editor.focus();
   }
 
   function loadExample(id: string, focus = true): void {
     const example = examples.find((item) => item.id === id);
     if (!example) {
-      loadSource("", focus);
+      loadSource("", null, focus);
       return;
     }
     exampleSelect.value = example.id;
-    loadSource(example.source, focus);
+    loadSource(exampleSources.get(id) ?? example.source, id, focus);
   }
 
   function setSolving(isSolving: boolean): void {
@@ -562,7 +624,7 @@ function main(): void {
   exampleSelect.addEventListener("change", () => {
     const id = exampleSelect.value;
     if (!id) {
-      loadSource("");
+      loadSource("", null);
       return;
     }
     loadExample(id);
@@ -570,7 +632,7 @@ function main(): void {
 
   blankBtn.addEventListener("click", () => {
     exampleSelect.value = "";
-    loadSource("");
+    loadSource("", null);
   });
 
   guideExamples.addEventListener("click", (event) => {
@@ -584,35 +646,45 @@ function main(): void {
 
   solveBtn.addEventListener("click", async () => {
     const source = editor.state.doc.toString();
+    const exampleId = activeExampleId;
     const names = extractVariableNames(source);
 
-    tabs.activate("results");
+    if (resultCache.get(exampleId)?.source === source) {
+      resultCache.delete(exampleId);
+    }
     setSolving(true);
     ui.beginSolve();
-
-    downloadBtn.hidden = true;
-    downloadBtn.disabled = true;
+    tabs.activate("results");
 
     try {
       const result = await bridge.solve(source);
-      lastResult = result.status === "ok" ? result : null;
-      lastResultNames = names;
-      ui.renderResults(result, names);
-
-      const canDownload = result.status === "ok" && Boolean(result.result);
-      downloadBtn.hidden = !canDownload;
-      downloadBtn.disabled = !canDownload;
+      resultCache.set(exampleId, { source, result, names });
+      if (
+        activeExampleId === exampleId &&
+        editor.state.doc.toString() === source
+      ) {
+        ui.renderResults(result, names);
+        const canDownload = result.status === "ok" && Boolean(result.result);
+        downloadBtn.hidden = !canDownload;
+        downloadBtn.disabled = !canDownload;
+      }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      ui.showStatus("error", `Fatal Error: ${message}`);
+      if (
+        activeExampleId === exampleId &&
+        editor.state.doc.toString() === source
+      ) {
+        const message = error instanceof Error ? error.message : String(error);
+        ui.showStatus("error", `Fatal Error: ${message}`);
+      }
     } finally {
       setSolving(false);
     }
   });
 
   downloadBtn.addEventListener("click", () => {
-    if (!lastResult) return;
-    downloadCsv(lastResult, lastResultNames);
+    const cached = resultCache.get(activeExampleId);
+    if (!cached || cached.source !== editor.state.doc.toString()) return;
+    downloadCsv(cached.result, cached.names);
   });
 
   window.addEventListener("resize", () => ui.resizeCharts());

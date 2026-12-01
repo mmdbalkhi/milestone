@@ -9,19 +9,17 @@ export interface ResultNames {
 }
 
 interface DomRefs {
-  errorBox: HTMLElement;
-  okBox: HTMLElement;
   summaryBox: HTMLElement;
   chartsContainer: HTMLElement;
   statusBox: HTMLElement;
   emptyState: HTMLElement;
-  stateCanvas: HTMLCanvasElement;
+  stateChartsContainer: HTMLElement;
   controlCanvas: HTMLCanvasElement;
 }
 
-type StatusKind = "success" | "error" | "info";
+type StatusKind = "error" | "info";
 
-let stateChart: Chart<"line"> | null = null;
+let stateCharts: Chart<"line">[] = [];
 let controlChart: Chart<"line"> | null = null;
 
 const colors = [
@@ -169,18 +167,13 @@ function metric(label: string, value: string): HTMLElement {
 
 export function initUI(refs: DomRefs) {
   const {
-    errorBox,
-    okBox,
     summaryBox,
     chartsContainer,
     statusBox,
     emptyState,
-    stateCanvas,
+    stateChartsContainer,
     controlCanvas,
   } = refs;
-
-  stateChart = createLineChart(stateCanvas, "State");
-  controlChart = createLineChart(controlCanvas, "Control");
 
   function showStatus(kind: StatusKind, message: string): void {
     statusBox.className = `status-bar ${kind}`;
@@ -189,24 +182,18 @@ export function initUI(refs: DomRefs) {
   }
 
   function hideOutput(): void {
-    errorBox.hidden = true;
-    okBox.hidden = true;
     summaryBox.hidden = true;
     chartsContainer.hidden = true;
     statusBox.hidden = true;
   }
 
   function clearCharts(): void {
-    if (stateChart) {
-      stateChart.data.labels = [];
-      stateChart.data.datasets = [];
-      stateChart.update();
-    }
-
+    stateCharts.forEach((chart) => chart.destroy());
+    stateCharts = [];
+    stateChartsContainer.replaceChildren();
     if (controlChart) {
-      controlChart.data.labels = [];
-      controlChart.data.datasets = [];
-      controlChart.update();
+      controlChart.destroy();
+      controlChart = null;
     }
   }
 
@@ -218,19 +205,21 @@ export function initUI(refs: DomRefs) {
 
   function beginSolve(): void {
     hideOutput();
+    clearCharts();
     emptyState.hidden = true;
     showStatus("info", "Solving…");
   }
 
   function resizeCharts(): void {
     requestAnimationFrame(() => {
-      stateChart?.resize();
+      stateCharts.forEach((chart) => chart.resize());
       controlChart?.resize();
     });
   }
 
   function renderResults(result: SolveResult, names: ResultNames = {}): void {
     hideOutput();
+    clearCharts();
     emptyState.hidden = true;
 
     if (result.status === "error") {
@@ -245,6 +234,7 @@ export function initUI(refs: DomRefs) {
       !trajectory ||
       !Array.isArray(trajectory.time) ||
       !Array.isArray(trajectory.states) ||
+      !Array.isArray(trajectory.uncontrolled_states) ||
       !Array.isArray(trajectory.controls)
     ) {
       showStatus("error", "Solver returned no trajectory.");
@@ -277,20 +267,7 @@ export function initUI(refs: DomRefs) {
     summaryBox.hidden = false;
     chartsContainer.hidden = false;
 
-    showStatus(
-      "success",
-      `Solved "${result.problem_name ?? "problem"}" successfully.`,
-    );
-
     const labels = trajectory.time.map((time) => formatNumber(time));
-
-    const stateDatasets = stateNames.map((name, index) => {
-      return makeDataset(
-        name,
-        trajectory.states.map((state) => state[index] ?? null),
-        colors[index % colors.length],
-      );
-    });
 
     const controlDatasets = controlNames.map((name, index) => {
       return makeDataset(
@@ -300,17 +277,51 @@ export function initUI(refs: DomRefs) {
       );
     });
 
-    if (stateChart) {
-      stateChart.data.labels = labels;
-      stateChart.data.datasets = stateDatasets;
-      stateChart.update();
-    }
+    stateNames.forEach((name, index) => {
+      const card = document.createElement("section");
+      card.className = "chart-card";
+      const title = document.createElement("h3");
+      title.textContent = name;
+      const chartArea = document.createElement("div");
+      chartArea.className = "chart-canvas";
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute(
+        "aria-label",
+        `${name} controlled and uncontrolled trajectory`,
+      );
+      chartArea.append(canvas);
+      card.append(title, chartArea);
+      stateChartsContainer.append(card);
 
-    if (controlChart) {
-      controlChart.data.labels = labels;
-      controlChart.data.datasets = controlDatasets;
-      controlChart.update();
-    }
+      const color = colors[index % colors.length];
+      const chart = createLineChart(canvas, name);
+      chart.data.labels = labels;
+      chart.data.datasets = [
+        makeDataset(
+          "Controlled",
+          trajectory.states.map((state) => state[index] ?? null),
+          color,
+        ),
+        {
+          ...makeDataset(
+            "Uncontrolled (u = 0)",
+            trajectory.uncontrolled_states.map((state) => state[index] ?? null),
+            "#94a3b8",
+          ),
+          borderColor: "#94a3b8",
+          backgroundColor: "#94a3b822",
+          borderDash: [6, 4],
+        },
+      ];
+      chart.update();
+      stateCharts.push(chart);
+    });
+
+    controlChart = createLineChart(controlCanvas, "Control");
+    controlChart.data.labels = labels;
+    controlChart.data.datasets = controlDatasets;
+    controlChart.update();
 
     resizeCharts();
   }

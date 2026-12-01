@@ -30,7 +30,8 @@ let dsl_error_to_json err =
 
 (* Success result -------------------------------------------------------- *)
 
-let result_to_json ~problem_name ~dt ~steps ~states ~controls =
+let result_to_json ~problem_name ~dt ~steps ~states ~uncontrolled_states
+    ~controls =
   let time = Array.init (steps + 1) (fun k -> float_of_int k *. dt) in
   `Assoc
     [
@@ -43,6 +44,7 @@ let result_to_json ~problem_name ~dt ~steps ~states ~controls =
             ("dt", `Float dt);
             ("time", json_of_float_array time);
             ("states", json_of_state_array states);
+            ("uncontrolled_states", json_of_state_array uncontrolled_states);
             ("controls", json_of_state_array controls);
           ] );
     ]
@@ -63,8 +65,12 @@ let solve_from_dsl dsl_source =
             Solver.rollout ~problem:cp.the_problem ~result
               ~state_grid:cp.state_grid ~initial_state:cp.initial_state
           in
+          let uncontrolled_states =
+            Solver.rollout_uncontrolled ~problem:cp.the_problem
+              ~initial_state:cp.initial_state
+          in
           result_to_json ~problem_name:cp.name ~dt:cp.dt
-            ~steps:cp.the_problem.horizon ~states ~controls
+            ~steps:cp.the_problem.horizon ~states ~uncontrolled_states ~controls
     with exn -> error_to_json "runtime" (Printexc.to_string exn)
   in
   Yojson.Safe.to_string json

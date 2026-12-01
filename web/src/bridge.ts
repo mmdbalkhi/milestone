@@ -7,6 +7,7 @@ export interface TrajectoryResult {
   dt: number;
   time: number[];
   states: number[][];
+  uncontrolled_states: number[][];
   controls: number[][];
 }
 

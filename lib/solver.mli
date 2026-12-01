@@ -25,3 +25,6 @@ val rollout :
   state_grid:state_grid ->
   initial_state:Problem.state ->
   Problem.state array * Problem.control array
+
+val rollout_uncontrolled :
+  problem:Problem.t -> initial_state:Problem.state -> Problem.state array
